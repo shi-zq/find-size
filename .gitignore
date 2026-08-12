@@ -1,0 +1,28 @@
+# Nuxt dev/build outputs
+.output
+.data
+.nuxt
+.nitro
+.cache
+dist
+
+# Private Raw Data & Database CSV files (DO NOT UPLOAD TO GITHUB)
+data/
+*.csv
+
+# Node dependencies
+node_modules
+
+# Logs
+logs
+*.log
+
+# Misc
+.DS_Store
+.fleet
+.idea
+
+# Local env files (API Keys & Secrets - DO NOT UPLOAD TO GITHUB)
+.env
+.env.*
+!.env.example
