@@ -1,0 +1,14 @@
+UPDATE phone SET series = 'C', model = '35', variant = '--' WHERE id = 6;
+UPDATE phone SET series = 'C', model = '30', variant = '--' WHERE id = 7;
+UPDATE phone SET series = 'C', model = '25', variant = 'Y' WHERE id = 8;
+UPDATE phone SET series = 'C', model = '25', variant = '--' WHERE id = 9;
+UPDATE phone SET series = 'C', model = '21', variant = '--' WHERE id = 10;
+UPDATE phone SET series = 'C', model = '11', variant = '--' WHERE id = 11;
+UPDATE phone SET series = 'X', model = '8a', variant = '--' WHERE id = 13;
+UPDATE phone SET series = 'X', model = '8', variant = '--' WHERE id = 14;
+UPDATE phone SET series = 'C', model = '53', variant = '--' WHERE id = 18;
+UPDATE phone SET series = 'Y', model = '6p', variant = '--' WHERE id = 46;
+UPDATE phone SET series = 'C', model = '53', variant = '--' WHERE id = 89;
+UPDATE phone SET series = 'Find X', model = '3', variant = 'Lite' WHERE id = 119;
+UPDATE phone SET series = 'C', model = '30', variant = '--' WHERE id = 120;
+UPDATE phone SET series = 'X', model = '7a', variant = '--' WHERE id = 155;

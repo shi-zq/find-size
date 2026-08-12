@@ -14,27 +14,21 @@ export default defineEventHandler(async (event) => {
       .select('*')
       .order('id', { ascending: true });
 
-    if (phoneErr) {
-      throw phoneErr;
-    }
+    if (phoneErr) throw phoneErr;
 
     // 2. Query screen table
     const { data: screens, error: screenErr } = await supabase
       .from('screen')
       .select('*');
 
-    if (screenErr) {
-      throw screenErr;
-    }
+    if (screenErr) throw screenErr;
 
     // 3. Query associate table
     const { data: associates, error: assocErr } = await supabase
       .from('associate')
       .select('*');
 
-    if (assocErr) {
-      throw assocErr;
-    }
+    if (assocErr) throw assocErr;
 
     // Build lookup maps
     const screensMap = new Map<number, any>();
