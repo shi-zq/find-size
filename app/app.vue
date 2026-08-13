@@ -659,4 +659,3 @@ body {
   background: var(--primary-color); color: #ffffff; border: none; font-size: 19px; font-weight: bold; padding: 12px 24px; border-radius: 12px; cursor: pointer;
 }
 </style>
-
