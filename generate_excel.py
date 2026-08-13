@@ -1,6 +1,12 @@
 import os
+import sys
 import json
 import urllib.request
+
+# Ensure UTF-8 output encoding for Windows console
+if sys.platform == 'win32':
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
 
 # Screen type mapping: Chinese type <-> Fabio code
 def type_to_code(type_str):
@@ -36,7 +42,7 @@ def fetch_supabase_films():
     if not url or not key:
         raise ValueError("SUPABASE_URL or SUPABASE_KEY missing in environment or .env file.")
 
-    # 1. Fetch phone, screen, associate tables via REST API
+    # Fetch phone, screen, associate tables via REST API
     req_phone = urllib.request.Request(f"{url}/rest/v1/phone?select=*&order=id.asc", headers={"apikey": key, "Authorization": f"Bearer {key}"})
     req_screen = urllib.request.Request(f"{url}/rest/v1/screen?select=*", headers={"apikey": key, "Authorization": f"Bearer {key}"})
     req_assoc = urllib.request.Request(f"{url}/rest/v1/associate?select=*", headers={"apikey": key, "Authorization": f"Bearer {key}"})
@@ -48,7 +54,6 @@ def fetch_supabase_films():
     with urllib.request.urlopen(req_assoc) as resp:
         associates = json.loads(resp.read().decode('utf-8'))
 
-    # Build Map
     screens_map = {s['phone_id']: s for s in screens}
     assoc_set = {a['compatible_phone_id'] for a in associates}
 
@@ -120,7 +125,7 @@ def export_excel(output_filename='手机膜_Supabase维护表.xlsx'):
         ws.append(row)
 
     wb.save(output_filename)
-    print(f"✅ Python成功导出 Supabase 数据至 Excel: {output_filename}")
+    print(f"[OK] Python successfully exported Supabase data to Excel: {output_filename}")
 
 if __name__ == '__main__':
     export_excel()

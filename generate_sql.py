@@ -2,6 +2,10 @@ import sys
 import os
 import json
 
+if sys.platform == 'win32':
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
+
 def fabio_code_to_type(code_str):
     if not code_str:
         return '水滴屏'
@@ -24,14 +28,13 @@ def escape_sql(val):
     return str(val).replace("'", "''")
 
 def generate_sql_from_excel(excel_path, sql_output_path):
-    # Try importing openpyxl
     try:
         import openpyxl
         wb = openpyxl.load_workbook(excel_path, data_only=True)
         sheet = wb.active
         rows = list(sheet.iter_rows(values_only=True))
     except Exception as e:
-        print(f"Failed to read with openpyxl ({e}), attempting basic parsing...")
+        print(f"Failed to read with openpyxl: {e}")
         raise e
 
     if not rows or len(rows) < 2:
@@ -39,9 +42,8 @@ def generate_sql_from_excel(excel_path, sql_output_path):
         return
 
     headers = [str(h).strip().lower() if h else '' for h in rows[0]]
-
-    # Map column headers
     col_map = {h: i for i, h in enumerate(headers)}
+
     id_col = col_map.get('id', 0)
     brand_col = col_map.get('brand', 1)
     series_col = col_map.get('series', 2)
@@ -51,9 +53,6 @@ def generate_sql_from_excel(excel_path, sql_output_path):
     type_col = col_map.get('type', 6)
     height_col = col_map.get('height', 7)
     width_col = col_map.get('width', 8)
-
-    # Find associati columns
-    assoc_cols = [i for i, h in enumerate(headers) if 'associati' in h or i >= 9]
 
     sql_lines = [
         "-- ========================================================",
@@ -92,7 +91,6 @@ def generate_sql_from_excel(excel_path, sql_output_path):
             p_id_int = None
 
         if p_id_int:
-            # Generate UPDATE statements
             sql_lines.append(f"-- --------------------------------------------------------")
             sql_lines.append(f"-- 更新手机 ID {p_id_int} ({nome or brand or ''})")
 
@@ -108,7 +106,6 @@ def generate_sql_from_excel(excel_path, sql_output_path):
                     f"ON CONFLICT (phone_id) DO UPDATE SET width = EXCLUDED.width, height = EXCLUDED.height, type = EXCLUDED.type;"
                 )
         else:
-            # Generate INSERT statement for NEW phone
             calc_nome = nome or f"{brand or ''} {series or ''} {model or ''} {variant or ''}".strip()
             sql_lines.append(f"-- --------------------------------------------------------")
             sql_lines.append(f"-- 新增手机: {calc_nome}")
@@ -128,7 +125,7 @@ def generate_sql_from_excel(excel_path, sql_output_path):
     with open(sql_output_path, 'w', encoding='utf-8') as f:
         f.write('\n'.join(sql_lines))
 
-    print(f"✅ SQL 脚本生成成功！文件存放在: {sql_output_path}")
+    print(f"[OK] SQL script successfully generated at: {sql_output_path}")
 
 if __name__ == '__main__':
     excel_file = sys.argv[1] if len(sys.argv) > 1 else '手机膜_Supabase维护表.xlsx'
