@@ -1,75 +1,20 @@
-# Nuxt Minimal Starter
+# 📱 手机膜尺寸与型号查询
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+一个帮助快速查找手机膜尺寸与通用型号的便捷查询工具。
 
-## Setup
+---
 
-Make sure to install dependencies:
+## 🌟 主要功能
 
-```bash
-# npm
-npm install
+### 📐 1. 按尺寸查找 (Search by Size)
+- **尺寸匹配**：输入手机膜的高 (mm) 和宽 (mm)，快速匹配合适的膜。
+- **贴合容差**：
+  - 高度：允许 `0 ~ -2mm` 偏小容差（不可超出上限）
+  - 宽度：允许 `0 ~ -1mm` 偏小容差（不可超出上限）
+- **打孔类型**：支持按水滴屏、全面屏、中打孔、左打孔、右打孔筛选。
+- **实体主膜**：自动去重，只显示仓库印有的实物主膜包装（`nome`）。
 
-# pnpm
-pnpm install
-
-# yarn
-yarn install
-
-# bun
-bun install
-```
-
-## Development Server
-
-Start the development server on `http://localhost:3000`:
-
-```bash
-# npm
-npm run dev
-
-# pnpm
-pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
-```
-
-## Production
-
-Build the application for production:
-
-```bash
-# npm
-npm run build
-
-# pnpm
-pnpm build
-
-# yarn
-yarn build
-
-# bun
-bun run build
-```
-
-Locally preview production build:
-
-```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
-yarn preview
-
-# bun
-bun run preview
-```
-
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+### 📱 2. 按型号查找 (Search by Model)
+- **级联筛选**：按照【品牌 ➔ 系列 ➔ 型号 ➔ 版本】顺序快速选择。
+- **主膜关联**：无论搜索哪款通用型号（如 A17），自动返回对应仓库印有的主膜卡片（如 A16）。
+- **目标高亮**：在通用列表中绿色突出显示您所搜寻的手机型号。

@@ -57,7 +57,7 @@
               placeholder="例如：158" 
               class="senior-input"
             />
-            <span class="tolerance-tip">💡 自动允许 -2mm 高度容差 (匹配：{{ heightRangeText }})</span>
+            <span class="tolerance-tip">💡 允许 -2mm 偏小容差 (不可大于手机，匹配：{{ heightRangeText }})</span>
           </div>
 
           <!-- Width Input (mm) -->
@@ -72,6 +72,7 @@
               placeholder="例如：74" 
               class="senior-input"
             />
+            <span class="tolerance-tip">💡 允许 -1mm 偏小容差 (不可大于手机，匹配：{{ widthRangeText }})</span>
           </div>
 
           <!-- Screen Type Filter (Optional) -->
@@ -131,7 +132,7 @@
             >
               <option value="">-- 全部系列 --</option>
               <option v-for="s in seriesOptions" :key="s" :value="s">
-                {{ s === '--' ? '无系列 (--)' : s }}
+                {{ s }}
               </option>
             </select>
           </div>
@@ -164,7 +165,7 @@
             >
               <option value="">-- 全部版本 --</option>
               <option v-for="v in variantOptions" :key="v" :value="v">
-                {{ v === '--' ? '标准版 (--)' : v }}
+                {{ v }}
               </option>
             </select>
           </div>
@@ -215,7 +216,7 @@
               </div>
               <div class="spec-item">
                 <span class="label">系列:</span>
-                <span class="val">{{ item.series === '--' ? '无' : item.series }}</span>
+                <span class="val">{{ item.series }}</span>
               </div>
               <div class="spec-item">
                 <span class="label">型号:</span>
@@ -223,7 +224,7 @@
               </div>
               <div class="spec-item">
                 <span class="label">版本:</span>
-                <span class="val">{{ item.variant === '--' ? '标准版' : item.variant }}</span>
+                <span class="val">{{ item.variant }}</span>
               </div>
               <div class="spec-item">
                 <span class="label">高度:</span>
@@ -236,12 +237,26 @@
             </div>
 
             <!-- Compatible Models Tags -->
-            <div v-if="item.compatibles && item.compatibles.length > 0" class="compat-section">
+            <div class="compat-section">
               <div class="compat-title">
-                🔗 共同可使用的通用手机型号 ({{ item.compatibles.length }}款)：
+                🔗 共同可使用的通用手机型号 (全共用 {{ item.allModels ? item.allModels.length : (item.compatibles.length + 1) }} 款)：
               </div>
               <div class="compat-tags">
-                <span v-for="c in item.compatibles" :key="c.id" class="compat-tag">
+                <!-- Primary Model itself -->
+                <span 
+                  class="compat-tag primary-tag"
+                  :class="{ 'target-highlight': item.matchedQueryModel === item.fullName }"
+                >
+                  ★ {{ item.fullName }} (主膜)
+                </span>
+                <!-- Compatible Models -->
+                <span 
+                  v-for="c in item.compatibles" 
+                  :key="c.id" 
+                  class="compat-tag"
+                  :class="{ 'target-highlight': item.matchedQueryModel === c.fullName }"
+                >
+                  <template v-if="item.matchedQueryModel === c.fullName">⭐ </template>
                   {{ c.fullName }}
                 </span>
               </div>
@@ -256,35 +271,47 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 
+// 原始数据库数据（来自 /api/films）
 const rawData = ref([]);
-const currentMode = ref('size'); // Default/Home: 'size' (Search by Size)
+// 当前查找模式：'size' (按尺寸查找) | 'model' (按型号查找)
+const currentMode = ref('size'); 
 
-// Search by Size States
+// 模式 1：按尺寸查找的响应式状态
 const inputHeight = ref(null);
 const inputWidth = ref(null);
 const selectedType = ref('');
 
-// Search by Model States
+// 模式 2：按型号查找的级联选择状态
 const selectedBrand = ref('');
 const selectedSeries = ref('');
 const selectedModel = ref('');
 const selectedVariant = ref('');
 
+// 组件挂载时拉取 API 数据
 onMounted(async () => {
   try {
     const res = await fetch('/api/films');
     if (res.ok) {
-      rawData.value = await res.json();
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        rawData.value = data;
+      } else {
+        console.error('API returned non-array:', data);
+        rawData.value = [];
+      }
     }
   } catch (err) {
     console.error('Failed to fetch /api/films:', err);
+    rawData.value = [];
   }
 });
 
+// 切换查找模式 (按尺寸 / 按型号)
 function switchMode(mode) {
   currentMode.value = mode;
 }
 
+// 映射屏幕类型至 CSS 徽章样式
 function getTypeClass(typeStr) {
   if (!typeStr) return 'type-notch';
   if (typeStr.includes('全面屏')) return 'type-full';
@@ -295,33 +322,44 @@ function getTypeClass(typeStr) {
   return 'type-notch';
 }
 
-// Height Range Helper Text
+// 高度容差提示文本 (-2mm ~ 0mm)
 const heightRangeText = computed(() => {
   if (inputHeight.value !== null && inputHeight.value !== '' && !isNaN(inputHeight.value)) {
     const h = Number(inputHeight.value);
-    return `${h - 2} ~ ${h + 1} mm`;
+    return `${h - 2} ~ ${h} mm`;
   }
   return '输入高度后显示范畴';
 });
 
-// Size Filter Handlers
+// 宽度容差提示文本 (-1mm ~ 0mm)
+const widthRangeText = computed(() => {
+  if (inputWidth.value !== null && inputWidth.value !== '' && !isNaN(inputWidth.value)) {
+    const w = Number(inputWidth.value);
+    return `${w - 1} ~ ${w} mm`;
+  }
+  return '输入宽度后显示范畴';
+});
+
+// 尺寸筛选激活状态判断
 const hasActiveSizeFilter = computed(() => {
   return (inputHeight.value !== null && inputHeight.value !== '') || 
          (inputWidth.value !== null && inputWidth.value !== '') || 
          selectedType.value !== '';
 });
 
+// 重置尺寸筛选
 const resetSizeFilters = () => {
   inputHeight.value = null;
   inputWidth.value = null;
   selectedType.value = '';
 };
 
-// Model Filter Handlers
+// 型号筛选激活状态判断
 const hasActiveModelFilter = computed(() => {
   return selectedBrand.value || selectedSeries.value || selectedModel.value || selectedVariant.value;
 });
 
+// 重置型号筛选
 const resetModelFilters = () => {
   selectedBrand.value = '';
   selectedSeries.value = '';
@@ -329,6 +367,7 @@ const resetModelFilters = () => {
   selectedVariant.value = '';
 };
 
+// 重置当前生效的筛选条件
 const resetCurrentFilters = () => {
   if (currentMode.value === 'size') {
     resetSizeFilters();
@@ -337,7 +376,7 @@ const resetCurrentFilters = () => {
   }
 };
 
-// Model Cascade Dropdowns Options
+// 型号级联 1：品牌下拉选项
 const brandOptions = computed(() => {
   const brands = new Set();
   rawData.value.forEach(item => {
@@ -346,6 +385,7 @@ const brandOptions = computed(() => {
   return Array.from(brands).sort();
 });
 
+// 型号级联 2：系列下拉选项 (受选定品牌联动)
 const seriesOptions = computed(() => {
   const seriesSet = new Set();
   rawData.value.forEach(item => {
@@ -356,6 +396,7 @@ const seriesOptions = computed(() => {
   return Array.from(seriesSet).sort();
 });
 
+// 型号级联 3：型号下拉选项 (受选定品牌与系列联动)
 const modelOptions = computed(() => {
   const modelSet = new Set();
   rawData.value.forEach(item => {
@@ -368,6 +409,7 @@ const modelOptions = computed(() => {
   return Array.from(modelSet).sort();
 });
 
+// 型号级联 4：版本下拉选项 (受选定品牌、系列与型号联动)
 const variantOptions = computed(() => {
   const variantSet = new Set();
   rawData.value.forEach(item => {
@@ -381,6 +423,7 @@ const variantOptions = computed(() => {
   return Array.from(variantSet).sort();
 });
 
+// 级联拉框重置回调
 const onBrandChange = () => {
   selectedSeries.value = '';
   selectedModel.value = '';
@@ -396,41 +439,72 @@ const onModelChange = () => {
   selectedVariant.value = '';
 };
 
-// Filtered List Computation
+// 核心匹配计算属性：根据尺寸或型号算出展示列表
 const filteredList = computed(() => {
-  return rawData.value.filter(item => {
-    if (currentMode.value === 'size') {
-      // Filter by Height (mm) with -2mm ~ +1mm tolerance
+  if (currentMode.value === 'size') {
+    // 按尺寸查找：仅展示主膜实体 (isPrimary === true)，防止同一尺寸展示重复卡片
+    return rawData.value.filter(item => {
+      if (!item.isPrimary) return false;
+
+      // 允许高度 -2mm ~ 0mm 偏小容差（绝对不可大于手机上限）
       if (inputHeight.value !== null && inputHeight.value !== '' && !isNaN(inputHeight.value)) {
         const h = Number(inputHeight.value);
-        if (!item.screen || item.screen.height < h - 2 || item.screen.height > h + 1) {
+        if (!item.screen || item.screen.height < h - 2 || item.screen.height > h) {
           return false;
         }
       }
-      // Filter by Width (mm)
+      // 允许宽度 -1mm ~ 0mm 偏小容差（绝对不可大于手机上限）
       if (inputWidth.value !== null && inputWidth.value !== '' && !isNaN(inputWidth.value)) {
         const w = Number(inputWidth.value);
-        if (!item.screen || item.screen.width !== w) return false;
+        if (!item.screen || item.screen.width < w - 1 || item.screen.width > w) {
+          return false;
+        }
       }
-      // Filter by Screen Type
+      // 校验屏幕打孔类型
       if (selectedType.value) {
         if (!item.screen || !item.screen.type || !item.screen.type.includes(selectedType.value)) return false;
       }
       return true;
-    } else {
-      // Filter by Model Cascade
-      if (selectedBrand.value && item.brand !== selectedBrand.value) return false;
-      if (selectedSeries.value && item.series !== selectedSeries.value) return false;
-      if (selectedModel.value && item.model !== selectedModel.value) return false;
-      if (selectedVariant.value && item.variant !== selectedVariant.value) return false;
-      return true;
-    }
-  });
+    }).map(item => ({
+      ...item,
+      matchedQueryModel: null
+    }));
+  } else {
+    // 按型号查找：遍历主膜实体，归一化匹配其包含的所有通用型号 (allModels)
+    const primaryFilms = rawData.value.filter(item => item.isPrimary);
+    const results = [];
+
+    primaryFilms.forEach(item => {
+      const allModels = item.allModels || [
+        { brand: item.brand, series: item.series, model: item.model, variant: item.variant, fullName: item.fullName },
+        ...item.compatibles
+      ];
+
+      // 检查当前主膜的通用型号列表中，是否有型号符合用户的下拉筛选
+      const matchedModel = allModels.find(m => {
+        if (selectedBrand.value && m.brand !== selectedBrand.value) return false;
+        if (selectedSeries.value && m.series !== selectedSeries.value) return false;
+        if (selectedModel.value && m.model !== selectedModel.value) return false;
+        if (selectedVariant.value && m.variant !== selectedVariant.value) return false;
+        return true;
+      });
+
+      // 匹配成功时，将对应的主膜实体放入结果中，并标注用户查询的型号名称
+      if (matchedModel) {
+        results.push({
+          ...item,
+          matchedQueryModel: (hasActiveModelFilter.value ? matchedModel.fullName : null)
+        });
+      }
+    });
+
+    return results;
+  }
 });
 </script>
 
 <style>
-/* Base Styles & Senior-Friendly Typography */
+/* 基础样式与字体设置 */
 :root {
   --primary-color: #1e6091;
   --primary-hover: #1a4971;
@@ -442,14 +516,10 @@ const filteredList = computed(() => {
   --accent-color: #059669;
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+* { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--bg-gradient);
   color: var(--text-dark);
   font-size: 18px;
@@ -457,27 +527,11 @@ body {
   min-height: 100vh;
 }
 
-.app-container {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 16px;
-}
+.app-container { max-width: 1100px; margin: 0 auto; padding: 16px; }
 
-/* Header */
-.app-header {
-  text-align: center;
-  padding: 20px 16px;
-  background: #ffffff;
-  border-radius: 16px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-  margin-bottom: 20px;
-}
-
-.header-top {
-  display: flex;
-  justify-content: flex-start;
-  margin-bottom: 16px;
-}
+/* 顶部导航与 Header */
+.app-header { text-align: center; padding: 20px 16px; background: #ffffff; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); margin-bottom: 20px; }
+.header-top { display: flex; justify-content: flex-start; margin-bottom: 16px; }
 
 .mode-nav {
   display: flex;
@@ -508,380 +562,101 @@ body {
   box-shadow: 0 4px 10px rgba(30, 96, 145, 0.25);
 }
 
-.logo-area {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
+.logo-area { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.logo-area .icon { font-size: 32px; }
+.logo-area h1 { font-size: 26px; color: var(--primary-color); font-weight: 800; }
+.subtitle { font-size: 18px; font-weight: bold; color: #0284c7; margin-top: 6px; }
 
-.logo-area .icon {
-  font-size: 32px;
-}
-
-.logo-area h1 {
-  font-size: 26px;
-  color: var(--primary-color);
-  font-weight: 800;
-}
-
-.subtitle {
-  font-size: 18px;
-  font-weight: bold;
-  color: #0284c7;
-  margin-top: 6px;
-}
-
-/* Card & Form Component Styles */
-.filter-card {
-  background: #ffffff;
-  padding: 24px;
-  border-radius: 16px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.08);
-  margin-bottom: 24px;
-  border: 2px solid #e2e8f0;
-}
-
-.card-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
-}
-
-.title-group {
-  display: flex;
-  align-items: center;
-}
-
-.step-num {
-  background: var(--primary-color);
-  color: #ffffff;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-  font-size: 19px;
-  margin-right: 10px;
-}
-
-.card-title h2 {
-  font-size: 22px;
-  color: var(--primary-color);
-  display: flex;
-  align-items: center;
-}
+/* 筛选卡片与表单组件样式 */
+.filter-card { background: #ffffff; padding: 24px; border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); margin-bottom: 24px; border: 2px solid #e2e8f0; }
+.card-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.title-group { display: flex; align-items: center; }
+.step-num { background: var(--primary-color); color: #ffffff; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; margin-right: 10px; }
+.card-title h2 { font-size: 22px; color: var(--primary-color); display: flex; align-items: center; }
 
 .btn-reset {
-  background: #fee2e2;
-  color: #dc2626;
-  border: 2px solid #fca5a5;
-  padding: 10px 18px;
-  border-radius: 12px;
-  font-size: 18px;
-  font-weight: bold;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  background: #fee2e2; color: #dc2626; border: 2px solid #fca5a5; padding: 10px 18px; border-radius: 12px; font-size: 18px; font-weight: bold; cursor: pointer; transition: all 0.2s ease;
 }
+.btn-reset:hover { background: #fca5a5; color: #991b1b; }
 
-.btn-reset:hover {
-  background: #fca5a5;
-  color: #991b1b;
+.field-label { display: block; font-size: 19px; font-weight: bold; color: #374151; margin-bottom: 8px; }
+
+.senior-input, .senior-select {
+  width: 100%; padding: 14px 16px; font-size: 18px; font-weight: bold; border: 2px solid var(--border-color); border-radius: 12px; background-color: #f9fafb; color: var(--text-dark); transition: all 0.2s ease;
 }
+.senior-input:focus, .senior-select:focus { outline: none; border-color: var(--primary-color); background-color: #ffffff; box-shadow: 0 0 0 4px rgba(30, 96, 145, 0.15); }
+.senior-select:disabled { background: #f1f5f9; border-color: #cbd5e1; color: #94a3b8; cursor: not-allowed; }
 
-.field-label {
-  display: block;
-  font-size: 19px;
-  font-weight: bold;
-  color: #374151;
-  margin-bottom: 8px;
-}
+.tolerance-tip { display: block; font-size: 15px; color: var(--text-muted); margin-top: 6px; }
 
-.tolerance-tip {
-  display: block;
-  font-size: 14px;
-  color: #0284c7;
-  font-weight: bold;
-  margin-top: 6px;
-}
+.size-inputs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+.cascade-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.form-group { display: flex; flex-direction: column; }
 
-.size-inputs-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 20px;
-}
+/* 匹配结果卡片列表样式 */
+.results-section { margin-top: 24px; }
+.results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.results-count h2 { font-size: 24px; color: var(--primary-color); display: flex; align-items: center; }
+.highlight-count { color: #d97706; font-weight: 900; margin: 0 4px; }
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+.film-card { background: #ffffff; border-radius: 16px; padding: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); border: 2px solid #e2e8f0; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.film-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.1); }
 
-.senior-input {
-  width: 100%;
-  height: 58px;
-  font-size: 22px;
-  font-weight: bold;
-  padding: 10px 18px;
-  border: 3px solid #64748b;
-  border-radius: 14px;
-  background: #ffffff;
-  color: #0f172a;
-  outline: none;
-  transition: border-color 0.2s;
-}
+.card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.brand-badge { background: var(--primary-color); color: #ffffff; font-size: 15px; font-weight: bold; padding: 4px 10px; border-radius: 8px; }
+.phone-name { font-size: 24px; font-weight: 800; color: #0f172a; }
 
-.senior-input:focus {
-  border-color: var(--primary-color);
-  box-shadow: 0 0 0 4px rgba(30, 96, 145, 0.2);
-}
+/* 核心尺寸展示框 */
+.screen-box { background: #f0fdf4; border: 2px solid #86efac; border-radius: 14px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.dim-main { display: flex; flex-direction: column; }
+.dim-label { font-size: 16px; color: #166534; font-weight: bold; }
+.dim-val { font-size: 26px; font-weight: 900; color: #15803d; }
 
-/* Cascade Grid */
-.cascade-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 18px;
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-}
-
-.senior-select {
-  height: 58px;
-  font-size: 20px;
-  font-weight: bold;
-  padding: 10px 16px;
-  border: 3px solid #64748b;
-  border-radius: 14px;
-  background: #ffffff;
-  color: #0f172a;
-  outline: none;
-  cursor: pointer;
-}
-
-.senior-select:focus {
-  border-color: var(--primary-color);
-  box-shadow: 0 0 0 4px rgba(30, 96, 145, 0.2);
-}
-
-.senior-select:disabled {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: #94a3b8;
-  cursor: not-allowed;
-}
-
-/* Results Header */
-.results-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 18px;
-}
-
-.results-count {
-  display: flex;
-  align-items: center;
-}
-
-.results-count h2 {
-  font-size: 22px;
-  color: var(--primary-color);
-  display: flex;
-  align-items: center;
-}
-
-.highlight-count {
-  color: var(--accent-color);
-  font-size: 28px;
-  font-weight: 800;
-  margin: 0 6px;
-}
-
-/* Cards Grid */
-.cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 20px;
-}
-
-.film-card {
-  background: #ffffff;
-  border-radius: 16px;
-  padding: 22px;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.06);
-  border: 3px solid #cbd5e1;
-  transition: transform 0.2s, border-color 0.2s;
-}
-
-.film-card:hover {
-  border-color: var(--primary-color);
-  transform: translateY(-2px);
-}
-
-.card-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.brand-badge {
-  background: #0284c7;
-  color: #ffffff;
-  font-size: 16px;
-  font-weight: bold;
-  padding: 4px 12px;
-  border-radius: 8px;
-  white-space: nowrap;
-}
-
-.phone-name {
-  font-size: 24px;
-  font-weight: 800;
-  color: #0f172a;
-}
-
-/* Core Screen Highlight Box */
-.screen-box {
-  background: #f0fdf4;
-  border: 2px solid #86efac;
-  border-radius: 14px;
-  padding: 14px 18px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.dim-main {
-  display: flex;
-  flex-direction: column;
-}
-
-.dim-label {
-  font-size: 16px;
-  color: #166534;
-  font-weight: bold;
-}
-
-.dim-val {
-  font-size: 26px;
-  font-weight: 900;
-  color: #15803d;
-}
-
-.type-pill {
-  color: #ffffff;
-  font-size: 16px;
-  font-weight: bold;
-  padding: 6px 16px;
-  border-radius: 20px;
-}
-
+.type-pill { color: #ffffff; font-size: 16px; font-weight: bold; padding: 6px 16px; border-radius: 20px; }
 .type-full { background: #7c3aed; }
 .type-notch { background: #2563eb; }
 .type-center { background: #db2777; }
 .type-left { background: #d97706; }
 .type-right { background: #059669; }
 
-/* Specs Grid */
-.spec-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 12px;
-  background: #f8fafc;
-  padding: 14px;
-  border-radius: 12px;
-  margin-bottom: 16px;
-  font-size: 18px;
-}
+/* 详细参数表格 */
+.spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; background: #f8fafc; padding: 14px; border-radius: 12px; margin-bottom: 16px; font-size: 18px; }
+.spec-item { display: flex; gap: 6px; }
+.spec-item .label { color: #64748b; }
+.spec-item .val { color: #0f172a; }
+.spec-item .val.bold { font-weight: bold; }
+.spec-item .val.high { font-weight: bold; color: #0284c7; }
 
-.spec-item {
-  display: flex;
-  gap: 6px;
-}
+/* 通用型号标签区 */
+.compat-section { border-top: 2px dashed #e2e8f0; padding-top: 14px; }
+.compat-title { font-size: 17px; font-weight: bold; color: #334155; margin-bottom: 10px; }
+.compat-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.compat-tag { background: #e0f2fe; color: #0369a1; font-size: 16px; font-weight: bold; padding: 6px 12px; border-radius: 10px; border: 1px solid #bae6fd; }
 
-.spec-item .label {
-  color: #64748b;
-}
-
-.spec-item .val {
-  color: #0f172a;
-}
-
-.spec-item .val.bold {
-  font-weight: bold;
-}
-
-.spec-item .val.high {
-  font-weight: bold;
-  color: #0284c7;
-}
-
-/* Compat Section */
-.compat-section {
-  border-top: 2px dashed #e2e8f0;
-  padding-top: 14px;
-}
-
-.compat-title {
-  font-size: 17px;
-  font-weight: bold;
-  color: #334155;
-  margin-bottom: 10px;
-}
-
-.compat-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.compat-tag {
+.compat-tag.primary-tag {
   background: #e0f2fe;
   color: #0369a1;
-  font-size: 16px;
+  border: 1px solid #7dd3fc;
   font-weight: bold;
-  padding: 6px 12px;
-  border-radius: 10px;
-  border: 1px solid #bae6fd;
 }
 
-/* Empty State */
-.empty-state {
-  text-align: center;
-  background: #ffffff;
-  padding: 40px 20px;
-  border-radius: 16px;
-  border: 2px dashed #cbd5e1;
+/* 高亮用户查询选中的型号标签 */
+.compat-tag.target-highlight {
+  background: #dcfce7 !important;
+  color: #15803d !important;
+  border: 2px solid #22c55e !important;
+  font-weight: 800 !important;
+  box-shadow: 0 2px 6px rgba(34, 197, 94, 0.3);
 }
 
-.empty-icon {
-  font-size: 48px;
-  display: block;
-  margin-bottom: 12px;
-}
-
-.empty-state h3 {
-  font-size: 22px;
-  color: #334155;
-  margin-bottom: 8px;
-}
-
-.empty-state p {
-  color: #64748b;
-  font-size: 17px;
-  margin-bottom: 20px;
-}
+/* 无数据占位框 */
+.empty-state { text-align: center; background: #ffffff; padding: 40px 20px; border-radius: 16px; border: 2px dashed #cbd5e1; }
+.empty-icon { font-size: 48px; display: block; margin-bottom: 12px; }
+.empty-state h3 { font-size: 22px; color: #334155; margin-bottom: 8px; }
+.empty-state p { color: #64748b; font-size: 17px; margin-bottom: 20px; }
 
 .btn-reset-large {
-  background: var(--primary-color);
-  color: #ffffff;
-  border: none;
-  font-size: 19px;
-  font-weight: bold;
-  padding: 12px 24px;
-  border-radius: 12px;
-  cursor: pointer;
+  background: var(--primary-color); color: #ffffff; border: none; font-size: 19px; font-weight: bold; padding: 12px 24px; border-radius: 12px; cursor: pointer;
 }
 </style>
+
