@@ -173,6 +173,10 @@ Supabase 中主要维护 3 张核心数据表：
   - 无论用户选择的是主膜还是其任何一个通用型号，均命中该主膜卡片。
   - 在卡片底部通用列表中，通过 `matchedQueryModel` 将用户搜寻的目标型号以绿色高亮（⭐）展示。
 
+### 6.3 卡片头部呈现规范
+- **品牌与型号去重**：卡片顶部左侧通过 `brand-badge` 高亮展示品牌（例如 `[Samsung]`），右侧大标题通过 `getModelTitle(item)` 提取除去品牌后的 `系列 + 型号 + 版本`（例如 `Galaxy A 02s`），避免出现 `[Samsung] Samsung Galaxy A 02s` 的品牌词冗余重复。
+
+
 ---
 
 ## 7. 数据维护工具链 (Excel ↔ Supabase 同步)
@@ -195,9 +199,12 @@ Supabase 数据库 <──(执行 SQL)── update_supabase.sql <──(generat
 | `f` | 全面屏 | 紫色徽章 (`type-full`) |
 | `r` | 右打孔 | 绿色徽章 (`type-right`) |
 
-### 7.2 脚本说明
-- **`generate_excel.py`**：调用 Supabase REST API 拉取最新数据，生成包含 `id, brand, series, model, variant, nome, type, height, width, associati_1..N` 格式的 Excel 表格。
-- **`generate_sql.py`**：读取 Excel 文件，自动生成包含 `BEGIN ... COMMIT` 的批量 `UPDATE` / `INSERT ON CONFLICT` SQL 语句，可直接在 Supabase SQL Editor 执行。
+### 7.2 脚本说明与执行指令
+- **导出 Excel**：`npm run export:excel`（执行 `generate_excel.py`）
+  - 调用 Supabase REST API 拉取最新全量数据，自动计算最大关联数，生成包含 `id, brand, series, model, variant, nome, type, height, width, associati_1..N` 格式的 Excel 表格。
+- **生成更新 SQL**：`npm run export:sql`（执行 `generate_sql.py`）
+  - 读取 Excel 维护表，智能解析 `phone`、`screen` 尺寸规格与全量 `associati_1..N` 通用关联关系。
+  - 自动处理多表事务级 `UPDATE phone`、`UPSERT screen` 以及 `DELETE + INSERT associate`，生成即拷即用的 `update_supabase.sql`。
 
 ---
 
@@ -224,7 +231,7 @@ find-size/
 ├── 手机膜_Supabase维护表.xlsx      # Excel 维护模板文件
 ├── update_supabase.sql          # 自动生成的数据库同步 SQL
 ├── nuxt.config.ts               # Nuxt 配置文件
-├── package.json                 # 项目依赖与 Scripts
+├── package.json                 # 项目依赖与 npm Scripts
 ├── .env                         # 环境变量配置 (SUPABASE_URL, SUPABASE_KEY，切勿泄露)
 ├── README.md                    # 用户端功能介绍
 └── AI_CONTEXT.md                # [本文件] 面向 AI 的系统架构与设计说明书
@@ -234,10 +241,18 @@ find-size/
 
 ## 9. 开发环境与常见注意事项
 
-### 9.1 启动与命令
+### 9.1 启动与常用命令
 - **开发服务启动**：
   ```bash
-  npm run dev   # 或在 Windows PowerShell 限制策略下使用: npm.cmd run dev
+  npm run dev   # 或 Windows PowerShell 下使用: npm.cmd run dev
+  ```
+- **从 Supabase 导出最新 Excel 维护表**：
+  ```bash
+  npm run export:excel
+  ```
+- **从 Excel 重新生成 Supabase 更新 SQL 脚本**：
+  ```bash
+  npm run export:sql
   ```
 - **服务端口**：默认运行在 `http://localhost:3000/`
 

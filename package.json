@@ -7,7 +7,9 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "export:excel": "C:\\Users\\zhiqi\\anaconda3\\python.exe generate_excel.py",
+    "export:sql": "C:\\Users\\zhiqi\\anaconda3\\python.exe generate_sql.py"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",

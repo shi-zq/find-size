@@ -9,23 +9,19 @@
             :class="['nav-tab', { active: currentMode === 'size' }]" 
             @click="switchMode('size')"
           >
-            📐 按尺寸查找 (Search by Size)
+            按尺寸查找 (Search by Size)
           </button>
           <button 
             :class="['nav-tab', { active: currentMode === 'model' }]" 
             @click="switchMode('model')"
           >
-            📱 按型号查找 (Search by Model)
+            按型号查找 (Search by Model)
           </button>
         </nav>
       </div>
 
       <div class="header-content">
-        <div class="logo-area">
-          <span class="icon">📱</span>
-          <h1>手机膜尺寸与型号查询</h1>
-        </div>
-        <p class="subtitle">Made by Fabio</p>
+        <p class="subtitle">Measuread By Fabio</p>
       </div>
     </header>
 
@@ -40,14 +36,14 @@
             <h2>输入手机膜尺寸 (mm)</h2>
           </div>
           <button v-if="hasActiveSizeFilter" class="btn-reset" @click="resetSizeFilters">
-            🔄 清空尺寸
+            清空尺寸
           </button>
         </div>
 
         <div class="size-inputs-grid">
           <!-- Height Input (mm) -->
           <div class="form-group">
-            <label for="height-input" class="field-label">📐 膜高度 (mm)：</label>
+            <label for="height-input" class="field-label">膜高度 (mm)：</label>
             <input 
               id="height-input"
               v-model.number="inputHeight"
@@ -57,12 +53,12 @@
               placeholder="例如：158" 
               class="senior-input"
             />
-            <span class="tolerance-tip">💡 允许 -2mm 偏小容差 (不可大于手机，匹配：{{ heightRangeText }})</span>
+            <span class="tolerance-tip">允许 -2mm 偏小容差 (不可大于手机，匹配：{{ heightRangeText }})</span>
           </div>
 
           <!-- Width Input (mm) -->
           <div class="form-group">
-            <label for="width-input" class="field-label">📏 膜宽度 (mm)：</label>
+            <label for="width-input" class="field-label">膜宽度 (mm)：</label>
             <input 
               id="width-input"
               v-model.number="inputWidth"
@@ -72,12 +68,12 @@
               placeholder="例如：74" 
               class="senior-input"
             />
-            <span class="tolerance-tip">💡 允许 -1mm 偏小容差 (不可大于手机，匹配：{{ widthRangeText }})</span>
+            <span class="tolerance-tip">允许 -1mm 偏小容差 (不可大于手机，匹配：{{ widthRangeText }})</span>
           </div>
 
           <!-- Screen Type Filter (Optional) -->
           <div class="form-group">
-            <label for="type-select" class="field-label">🏷️ 屏幕打孔类型 (可选)：</label>
+            <label for="type-select" class="field-label">屏幕打孔类型 (可选)：</label>
             <select id="type-select" v-model="selectedType" class="senior-select">
               <option value="">-- 全部类型 --</option>
               <option value="水滴屏">水滴屏</option>
@@ -98,7 +94,7 @@
             <h2>按顺序挑选手机型号</h2>
           </div>
           <button v-if="hasActiveModelFilter" class="btn-reset" @click="resetModelFilters">
-            🔄 清空重选
+            清空重选
           </button>
         </div>
 
@@ -183,7 +179,6 @@
 
         <!-- Empty State -->
         <div v-if="filteredList.length === 0" class="empty-state">
-          <span class="empty-icon">🔍</span>
           <h3>没有找到匹配的手机尺寸或型号</h3>
           <p>请尝试修改输入的毫米尺寸或清空筛选条件重新查找。</p>
           <button class="btn-reset-large" @click="resetCurrentFilters">重置所有筛选</button>
@@ -194,7 +189,7 @@
           <div v-for="item in filteredList" :key="item.id" class="film-card">
             <div class="card-header">
               <div class="brand-badge">{{ item.brand }}</div>
-              <h3 class="phone-name">{{ item.fullName }}</h3>
+              <h3 class="phone-name">{{ getModelTitle(item) }}</h3>
             </div>
 
             <!-- Screen Dimension Core Box -->
@@ -239,7 +234,7 @@
             <!-- Compatible Models Tags -->
             <div class="compat-section">
               <div class="compat-title">
-                🔗 共同可使用的通用手机型号 (全共用 {{ item.allModels ? item.allModels.length : (item.compatibles.length + 1) }} 款)：
+                共同可使用的通用手机型号 (全共用 {{ item.allModels ? item.allModels.length : (item.compatibles.length + 1) }} 款)：
               </div>
               <div class="compat-tags">
                 <!-- Primary Model itself -->
@@ -247,7 +242,7 @@
                   class="compat-tag primary-tag"
                   :class="{ 'target-highlight': item.matchedQueryModel === item.fullName }"
                 >
-                  ★ {{ item.fullName }} (主膜)
+                  {{ item.fullName }} (主膜)
                 </span>
                 <!-- Compatible Models -->
                 <span 
@@ -256,7 +251,6 @@
                   class="compat-tag"
                   :class="{ 'target-highlight': item.matchedQueryModel === c.fullName }"
                 >
-                  <template v-if="item.matchedQueryModel === c.fullName">⭐ </template>
                   {{ c.fullName }}
                 </span>
               </div>
@@ -320,6 +314,23 @@ function getTypeClass(typeStr) {
   if (typeStr.includes('左打孔')) return 'type-left';
   if (typeStr.includes('右打孔')) return 'type-right';
   return 'type-notch';
+}
+
+// 获取除去品牌后的型号标题 (避免在卡片头部与品牌徽章重复)
+function getModelTitle(item) {
+  if (!item) return '';
+  const parts = [];
+  if (item.series && item.series !== '--') {
+    parts.push(item.series);
+  }
+  if (item.model) {
+    parts.push(item.model);
+  }
+  if (item.variant && item.variant !== '--') {
+    parts.push(item.variant);
+  }
+  const title = parts.join(' ').trim();
+  return title || item.model || item.fullName || '';
 }
 
 // 高度容差提示文本 (-2mm ~ 0mm)
@@ -544,13 +555,10 @@ const filteredList = computed(() => {
 /* 基础样式与字体设置 */
 :root {
   --primary-color: #1e6091;
-  --primary-hover: #1a4971;
   --bg-gradient: linear-gradient(135deg, #f4f7fb 0%, #e9eef5 100%);
-  --card-bg: #ffffff;
   --text-dark: #1f2937;
   --text-muted: #6b7280;
   --border-color: #d1d5db;
-  --accent-color: #059669;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -572,36 +580,42 @@ body {
 
 .mode-nav {
   display: flex;
-  gap: 10px;
-  background: #f1f5f9;
+  gap: 12px;
+  background: #e2e8f0;
+  border: 2px solid #cbd5e1;
   padding: 6px;
   border-radius: 14px;
   width: 100%;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.04);
 }
 
 .nav-tab {
   flex: 1;
   border: none;
   background: transparent;
-  padding: 12px 16px;
-  font-size: 18px;
-  font-weight: bold;
+  padding: 14px 20px;
+  font-size: 19px;
+  font-weight: 700;
   border-radius: 10px;
   cursor: pointer;
-  color: #64748b;
-  transition: all 0.2s ease;
+  color: #475569;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   text-align: center;
+}
+
+.nav-tab:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.6);
+  color: #1e293b;
 }
 
 .nav-tab.active {
   background: var(--primary-color);
   color: #ffffff;
-  box-shadow: 0 4px 10px rgba(30, 96, 145, 0.25);
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(30, 96, 145, 0.35);
+  transform: translateY(-1px);
 }
 
-.logo-area { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.logo-area .icon { font-size: 32px; }
-.logo-area h1 { font-size: 26px; color: var(--primary-color); font-weight: 800; }
 .subtitle { font-size: 18px; font-weight: bold; color: #0284c7; margin-top: 6px; }
 
 /* 筛选卡片与表单组件样式 */
@@ -633,6 +647,7 @@ body {
 /* 匹配结果卡片列表样式 */
 .results-section { margin-top: 24px; }
 .results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.results-count { display: flex; align-items: center; }
 .results-count h2 { font-size: 24px; color: var(--primary-color); display: flex; align-items: center; }
 .highlight-count { color: #d97706; font-weight: 900; margin: 0 4px; }
 .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
@@ -671,10 +686,7 @@ body {
 .compat-tag { background: #e0f2fe; color: #0369a1; font-size: 16px; font-weight: bold; padding: 6px 12px; border-radius: 10px; border: 1px solid #bae6fd; }
 
 .compat-tag.primary-tag {
-  background: #e0f2fe;
-  color: #0369a1;
-  border: 1px solid #7dd3fc;
-  font-weight: bold;
+  border-color: #7dd3fc;
 }
 
 /* 高亮用户查询选中的型号标签 */
@@ -688,7 +700,6 @@ body {
 
 /* 无数据占位框 */
 .empty-state { text-align: center; background: #ffffff; padding: 40px 20px; border-radius: 16px; border: 2px dashed #cbd5e1; }
-.empty-icon { font-size: 48px; display: block; margin-bottom: 12px; }
 .empty-state h3 { font-size: 22px; color: #334155; margin-bottom: 8px; }
 .empty-state p { color: #64748b; font-size: 17px; margin-bottom: 20px; }
 

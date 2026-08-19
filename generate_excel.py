@@ -12,21 +12,22 @@ if sys.platform == 'win32':
 def type_to_code(type_str):
     if not type_str:
         return 'u'
-    if '水滴' in type_str:
+    s = str(type_str).strip().lower()
+    if '水滴' in s or s == 'u' or 'notch' in s:
         return 'u'
-    if '左打孔' in type_str:
+    if '左打孔' in s or s == 'l' or 'left' in s:
         return 'l'
-    if '中打孔' in type_str:
+    if '中打孔' in s or s == 'c' or 'center' in s:
         return 'c'
-    if '全面屏' in type_str:
+    if '全面屏' in s or s == 'f' or 'full' in s:
         return 'f'
-    if '右打孔' in type_str:
+    if '右打孔' in s or s == 'r' or 'right' in s:
         return 'r'
     return 'u'
 
 def fetch_supabase_films():
-    url = os.environ.get('SUPABASE_URL', '')
-    key = os.environ.get('SUPABASE_KEY', '')
+    url = os.environ.get('SUPABASE_URL', '').strip().strip("'\"")
+    key = os.environ.get('SUPABASE_KEY', '').strip().strip("'\"")
 
     if not url or not key:
         # Try reading .env manually
@@ -35,17 +36,18 @@ def fetch_supabase_films():
                 for line in f:
                     line = line.strip()
                     if line.startswith('SUPABASE_URL='):
-                        url = line.split('=', 1)[1].strip()
+                        url = line.split('=', 1)[1].strip().strip("'\"")
                     elif line.startswith('SUPABASE_KEY='):
-                        key = line.split('=', 1)[1].strip()
+                        key = line.split('=', 1)[1].strip().strip("'\"")
 
     if not url or not key:
         raise ValueError("SUPABASE_URL or SUPABASE_KEY missing in environment or .env file.")
 
-    # Fetch phone, screen, associate tables via REST API
-    req_phone = urllib.request.Request(f"{url}/rest/v1/phone?select=*&order=id.asc", headers={"apikey": key, "Authorization": f"Bearer {key}"})
-    req_screen = urllib.request.Request(f"{url}/rest/v1/screen?select=*", headers={"apikey": key, "Authorization": f"Bearer {key}"})
-    req_assoc = urllib.request.Request(f"{url}/rest/v1/associate?select=*", headers={"apikey": key, "Authorization": f"Bearer {key}"})
+    # Fetch phone, screen, associate tables via REST API (limit=5000 to avoid postgrest default truncation)
+    headers = {"apikey": key, "Authorization": f"Bearer {key}"}
+    req_phone = urllib.request.Request(f"{url}/rest/v1/phone?select=*&order=id.asc&limit=5000", headers=headers)
+    req_screen = urllib.request.Request(f"{url}/rest/v1/screen?select=*&limit=5000", headers=headers)
+    req_assoc = urllib.request.Request(f"{url}/rest/v1/associate?select=*&limit=5000", headers=headers)
 
     with urllib.request.urlopen(req_phone) as resp:
         phones = json.loads(resp.read().decode('utf-8'))
