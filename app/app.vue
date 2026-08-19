@@ -442,21 +442,24 @@ const onModelChange = () => {
 // 核心匹配计算属性：根据尺寸或型号算出展示列表
 const filteredList = computed(() => {
   if (currentMode.value === 'size') {
-    // 按尺寸查找：仅展示主膜实体 (isPrimary === true)，防止同一尺寸展示重复卡片
-    return rawData.value.filter(item => {
+    const hasH = inputHeight.value !== null && inputHeight.value !== '' && !isNaN(inputHeight.value);
+    const hasW = inputWidth.value !== null && inputWidth.value !== '' && !isNaN(inputWidth.value);
+    const hVal = hasH ? Number(inputHeight.value) : null;
+    const wVal = hasW ? Number(inputWidth.value) : null;
+
+    // 1. 过滤：按尺寸查找，仅展示主膜实体 (isPrimary === true)，防止同一尺寸展示重复卡片
+    const list = rawData.value.filter(item => {
       if (!item.isPrimary) return false;
 
       // 允许高度 -2mm ~ 0mm 偏小容差（绝对不可大于手机上限）
-      if (inputHeight.value !== null && inputHeight.value !== '' && !isNaN(inputHeight.value)) {
-        const h = Number(inputHeight.value);
-        if (!item.screen || item.screen.height < h - 2 || item.screen.height > h) {
+      if (hVal !== null) {
+        if (!item.screen || item.screen.height < hVal - 2 || item.screen.height > hVal) {
           return false;
         }
       }
       // 允许宽度 -1mm ~ 0mm 偏小容差（绝对不可大于手机上限）
-      if (inputWidth.value !== null && inputWidth.value !== '' && !isNaN(inputWidth.value)) {
-        const w = Number(inputWidth.value);
-        if (!item.screen || item.screen.width < w - 1 || item.screen.width > w) {
+      if (wVal !== null) {
+        if (!item.screen || item.screen.width < wVal - 1 || item.screen.width > wVal) {
           return false;
         }
       }
@@ -469,6 +472,40 @@ const filteredList = computed(() => {
       ...item,
       matchedQueryModel: null
     }));
+
+    // 2. 排序：按误差从小到大排序 (0误差完美匹配优先排在最前)
+    if (hasH || hasW) {
+      list.sort((a, b) => {
+        const aH = a.screen ? a.screen.height : 0;
+        const aW = a.screen ? a.screen.width : 0;
+        const bH = b.screen ? b.screen.height : 0;
+        const bW = b.screen ? b.screen.width : 0;
+
+        const aDiffH = hasH ? Math.abs(aH - hVal) : 0;
+        const aDiffW = hasW ? Math.abs(aW - wVal) : 0;
+        const bDiffH = hasH ? Math.abs(bH - hVal) : 0;
+        const bDiffW = hasW ? Math.abs(bW - wVal) : 0;
+
+        const aTotalDiff = aDiffH + aDiffW;
+        const bTotalDiff = bDiffH + bDiffW;
+
+        // 优先比较总误差 (高度差 + 宽度差)
+        if (aTotalDiff !== bTotalDiff) {
+          return aTotalDiff - bTotalDiff;
+        }
+        // 若总误差相同，宽度容差更严格 (0~-1mm)，优先比较宽度误差
+        if (aDiffW !== bDiffW) {
+          return aDiffW - bDiffW;
+        }
+        // 比较高度误差
+        if (aDiffH !== bDiffH) {
+          return aDiffH - bDiffH;
+        }
+        return (a.id || 0) - (b.id || 0);
+      });
+    }
+
+    return list;
   } else {
     // 按型号查找：遍历主膜实体，归一化匹配其包含的所有通用型号 (allModels)
     const primaryFilms = rawData.value.filter(item => item.isPrimary);
